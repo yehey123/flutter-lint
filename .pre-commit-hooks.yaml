@@ -1,0 +1,5 @@
+- id: flutter-lint
+  name: flutter-lint quality gate
+  entry: flutter-lint check
+  language: python
+  files: '(\.dart$|pubspec\.yaml$)'
