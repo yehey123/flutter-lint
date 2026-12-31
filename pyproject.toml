@@ -34,3 +34,15 @@ warn_unused_configs = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.py-lint]
+size_exceptions = ["src/flutter_lint/core.py"]
+layout = "src"
+
+[[tool.py-lint.layers]]
+path_glob = "src/flutter_lint/[!_]*.py"
+forbid_imports = ["flutter_lint.cli"]
+
+[[tool.py-lint.layers]]
+path_glob = "src/flutter_lint/core.py"
+forbid_imports = ["flutter_lint.rules"]
