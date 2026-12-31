@@ -57,6 +57,80 @@ def _check_pubspec(path: Path, source: str) -> list[Finding]:
     return findings
 
 
+def _check_dart_line_misc(path: Path, idx: int, line: str, is_test: bool) -> list[Finding]:
+    findings: list[Finding] = []
+    if not is_test and _PRIVATE_BUILD_HELPER_RE.search(line):
+        findings.append(
+            Finding(
+                rule="FLT005",
+                severity=Severity.WARNING,
+                path=path,
+                line=idx,
+                col=1,
+                message=(
+                    "Prefer extracting a `StatelessWidget` class over `Widget _build*()` helper"
+                ),
+            )
+        )
+    if not is_test and _PRINT_RE.search(line):
+        findings.append(
+            Finding(
+                rule="FLT006",
+                severity=Severity.WARNING,
+                path=path,
+                line=idx,
+                col=1,
+                message="Avoid `print()` in production Dart code; use a logger",
+            )
+        )
+    if _BARE_IGNORE_RE.search(line) and "--" not in line:
+        findings.append(
+            Finding(
+                rule="FLT007",
+                severity=Severity.WARNING,
+                path=path,
+                line=idx,
+                col=1,
+                message="`// ignore:` directive should include `-- reason`",
+            )
+        )
+    return findings
+
+
+def _check_dart_block_line(
+    path: Path, idx: int, line: str, in_init_state: bool, in_build: bool
+) -> list[Finding]:
+    findings: list[Finding] = []
+    if in_init_state and "setState(" in line and "addPostFrameCallback" not in line:
+        msg = "Never call `setState()` in `initState()`; use `addPostFrameCallback`"
+        findings.append(
+            Finding(rule="FLT002", severity=Severity.ERROR, path=path, line=idx, col=1, message=msg)
+        )
+    if in_build and _HTTP_IN_BUILD_RE.search(line):
+        msg = "Avoid network calls inside `build()`; move to controller/provider"
+        findings.append(
+            Finding(rule="FLT003", severity=Severity.ERROR, path=path, line=idx, col=1, message=msg)
+        )
+    return findings
+
+
+def _check_dart_blocks(path: Path, lines: list[str]) -> list[Finding]:
+    findings: list[Finding] = []
+    in_init_state, in_build, brace_depth = False, False, 0
+    for idx, line in enumerate(lines, start=1):
+        if "void initState(" in line:
+            in_init_state, brace_depth = True, 0
+        elif "Widget build(" in line:
+            in_build, brace_depth = True, 0
+        if not (in_init_state or in_build):
+            continue
+        brace_depth += line.count("{") - line.count("}")
+        findings.extend(_check_dart_block_line(path, idx, line, in_init_state, in_build))
+        if brace_depth <= 0 and "}" in line:
+            in_init_state = in_build = False
+    return findings
+
+
 def _check_dart(path: Path, source: str) -> list[Finding]:
     findings: list[Finding] = []
     posix = path.as_posix().lower()
@@ -68,6 +142,7 @@ def _check_dart(path: Path, source: str) -> list[Finding]:
             (i for i, ln in enumerate(lines, start=1) if _CONTROLLER_RE.search(ln)),
             1,
         )
+        msg = "Controller/FocusNode allocated without matching `.dispose()` in this file"
         findings.append(
             Finding(
                 rule="FLT004",
@@ -75,86 +150,13 @@ def _check_dart(path: Path, source: str) -> list[Finding]:
                 path=path,
                 line=first_line,
                 col=1,
-                message="Controller/FocusNode allocated without matching `.dispose()` in this file",
+                message=msg,
             )
         )
 
-    in_init_state = False
-    in_build = False
-    brace_depth = 0
+    findings.extend(_check_dart_blocks(path, lines))
     for idx, line in enumerate(lines, start=1):
-        if "void initState(" in line:
-            in_init_state = True
-            brace_depth = 0
-        elif "Widget build(" in line:
-            in_build = True
-            brace_depth = 0
-
-        if in_init_state or in_build:
-            brace_depth += line.count("{") - line.count("}")
-            if in_init_state and "setState(" in line and "addPostFrameCallback" not in line:
-                findings.append(
-                    Finding(
-                        rule="FLT002",
-                        severity=Severity.ERROR,
-                        path=path,
-                        line=idx,
-                        col=1,
-                        message=(
-                            "Never call `setState()` in `initState()`; use `addPostFrameCallback`"
-                        ),
-                    )
-                )
-            if in_build and _HTTP_IN_BUILD_RE.search(line):
-                findings.append(
-                    Finding(
-                        rule="FLT003",
-                        severity=Severity.ERROR,
-                        path=path,
-                        line=idx,
-                        col=1,
-                        message="Avoid network calls inside `build()`; move to controller/provider",
-                    )
-                )
-            if brace_depth <= 0 and "}" in line:
-                in_init_state = False
-                in_build = False
-
-        if not is_test and _PRIVATE_BUILD_HELPER_RE.search(line):
-            findings.append(
-                Finding(
-                    rule="FLT005",
-                    severity=Severity.WARNING,
-                    path=path,
-                    line=idx,
-                    col=1,
-                    message=(
-                        "Prefer extracting a `StatelessWidget` class over `Widget _build*()` helper"
-                    ),
-                )
-            )
-        if not is_test and _PRINT_RE.search(line):
-            findings.append(
-                Finding(
-                    rule="FLT006",
-                    severity=Severity.WARNING,
-                    path=path,
-                    line=idx,
-                    col=1,
-                    message="Avoid `print()` in production Dart code; use a logger",
-                )
-            )
-        if _BARE_IGNORE_RE.search(line) and "--" not in line:
-            findings.append(
-                Finding(
-                    rule="FLT007",
-                    severity=Severity.WARNING,
-                    path=path,
-                    line=idx,
-                    col=1,
-                    message="`// ignore:` directive should include `-- reason`",
-                )
-            )
+        findings.extend(_check_dart_line_misc(path, idx, line, is_test))
     return findings
 
 
