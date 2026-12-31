@@ -20,14 +20,14 @@ jobs:
   flutter-gate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@b4ffde65f46336ab88eb53be808477a3936bae11
         with:
           fetch-depth: 0
-      - uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@835556bdbcaad4a6dc140fd68af2662b10a53df4
         with:
           flutter-version: ${{ inputs.flutter-version }}
           cache: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@82c7e631bb3cdc910f68e0081d67478d79c6982d
         with:
           python-version: "3.12"
       - run: flutter pub get
@@ -44,4 +44,4 @@ jobs:
             ARGS="$ARGS --diff origin/${{ github.base_ref }}"
           fi
           if [ "${{ inputs.strict }}" = "true" ]; then ARGS="$ARGS --strict"; fi
-          flutter-lint $ARGS
+          flutter-lint "$ARGS"

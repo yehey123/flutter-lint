@@ -22,25 +22,30 @@ _EXCLUDE = frozenset(
 )
 
 
+def _collect_from_target(target: Path, found: set[Path]) -> None:
+    resolved = target.resolve()
+    if not resolved.exists():
+        return
+    if resolved.is_file():
+        if is_flutter_file(resolved):
+            found.add(resolved)
+        return
+    if resolved.is_dir():
+        for p in resolved.rglob("*"):
+            if (
+                p.is_file()
+                and not (set(p.parts) & _EXCLUDE)
+                and not p.name.endswith((".g.dart", ".freezed.dart"))
+                and is_flutter_file(p)
+            ):
+                found.add(p.resolve())
+
+
 def collect_files(targets: list[Path]) -> list[Path]:
     """Collect Dart source files and pubspec.yaml under *targets*."""
     found: set[Path] = set()
     for t in targets:
-        resolved = t.resolve()
-        if not resolved.exists():
-            continue
-        if resolved.is_file():
-            if is_flutter_file(resolved):
-                found.add(resolved)
-        elif resolved.is_dir():
-            for p in resolved.rglob("*"):
-                if (
-                    p.is_file()
-                    and not (set(p.parts) & _EXCLUDE)
-                    and not p.name.endswith((".g.dart", ".freezed.dart"))
-                    and is_flutter_file(p)
-                ):
-                    found.add(p.resolve())
+        _collect_from_target(t, found)
     return sorted(found)
 
 
