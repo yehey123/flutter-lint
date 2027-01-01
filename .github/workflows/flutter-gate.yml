@@ -38,10 +38,10 @@ jobs:
       - name: flutter-lint policy checks
         run: |
           pip install "git+https://github.com/yehey123/flutter-lint.git@main"
-          ARGS="check . --format github"
+          ARGS=(check . --format github)
           if [ "${{ inputs.mode }}" = "diff" ] && [ "${{ github.event_name }}" = "pull_request" ]; then
             git fetch origin "${{ github.base_ref }}" --depth=1 || true
-            ARGS="$ARGS --diff origin/${{ github.base_ref }}"
+            ARGS+=(--diff "origin/${{ github.base_ref }}")
           fi
-          if [ "${{ inputs.strict }}" = "true" ]; then ARGS="$ARGS --strict"; fi
-          flutter-lint "$ARGS"
+          if [ "${{ inputs.strict }}" = "true" ]; then ARGS+=(--strict); fi
+          flutter-lint "${ARGS[@]}"
